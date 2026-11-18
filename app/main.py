@@ -99,3 +99,94 @@ def generate_image():
         content=buffer.getvalue(),
         media_type="image/png"
     )
+
+
+
+# Diffusion Model API
+from app.diffusion_model import DiffusionModel
+
+diffusion_model = DiffusionModel(timesteps=100)
+diffusion_model.load_state_dict(
+    torch.load(
+        Path(__file__).with_name("diffusion_model.pth"),
+        map_location="cpu",
+        weights_only=True
+    )
+)
+diffusion_model.eval()
+
+
+@app.get("/generate_diffusion")
+def generate_diffusion_image():
+    x = torch.randn(1, 3, 32, 32)
+
+    with torch.no_grad():
+        for t in reversed(range(diffusion_model.timesteps)):
+            timestep = torch.full((1,), t, dtype=torch.long)
+
+            predicted_noise = diffusion_model(x, timestep)
+
+            alpha = diffusion_model.alphas[t]
+            alpha_bar = diffusion_model.alpha_bars[t]
+            beta = diffusion_model.betas[t]
+
+            x = (
+                x - beta / torch.sqrt(1 - alpha_bar) * predicted_noise
+            ) / torch.sqrt(alpha)
+
+            if t > 0:
+                x = x + torch.sqrt(beta) * torch.randn_like(x)
+
+    buffer = BytesIO()
+    save_image(
+        (x.clamp(-1, 1) + 1) / 2,
+        buffer,
+        format="PNG"
+    )
+
+    return Response(
+        content=buffer.getvalue(),
+        media_type="image/png"
+    )
+
+
+# Energy-Based Model API
+from app.energy_model import EnergyModel
+
+energy_model = EnergyModel()
+energy_model.load_state_dict(
+    torch.load(
+        Path(__file__).with_name("energy_model.pth"),
+        map_location="cpu",
+        weights_only=True
+    )
+)
+energy_model.eval()
+
+
+@app.get("/generate_energy")
+def generate_energy_image():
+    x = torch.randn(1, 3, 32, 32)
+
+    for _ in range(100):
+        x = x.detach().requires_grad_(True)
+
+        energy = energy_model(x).sum()
+        gradient = torch.autograd.grad(energy, x)[0]
+
+        with torch.no_grad():
+            x = x - 0.1 * gradient
+            x = x + (2 * 0.1) ** 0.5 * torch.randn_like(x)
+            x.clamp_(-1, 1)
+
+    buffer = BytesIO()
+    save_image(
+        (x.detach() + 1) / 2,
+        buffer,
+        format="PNG"
+    )
+
+    return Response(
+        content=buffer.getvalue(),
+        media_type="image/png"
+    )
