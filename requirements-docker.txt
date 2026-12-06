@@ -5,3 +5,6 @@ en-core-web-lg @ https://github.com/explosion/spacy-models/releases/download/en_
 pillow
 python-multipart
 numpy>=1.24,<2
+transformers==4.46.3
+datasets==3.1.0
+pyarrow==18.1.0

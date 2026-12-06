@@ -190,3 +190,49 @@ def generate_energy_image():
         content=buffer.getvalue(),
         media_type="image/png"
     )
+
+
+# Module 9 and Assignment 5: LLM and RL APIs
+
+from pydantic import BaseModel, Field
+from app.llm_model import generate_response
+from app.train_rl import shaped_reward
+
+
+class TextGenerationRequest(BaseModel):
+
+    start_word: str = Field(min_length=1)
+    length: int = Field(default=60, ge=1, le=256)
+
+
+# Module 9: Fine-tuned LLM API
+
+@app.post("/generate_with_llm")
+def generate_with_llm(request: TextGenerationRequest):
+
+    generated_text = generate_response(
+        request.start_word,
+        request.length,
+        use_rl=False
+    )
+
+    return {
+        "generated_text": generated_text
+    }
+
+
+# Assignment 5: Reinforcement learning API
+
+@app.post("/generate_with_rl")
+def generate_with_rl(request: TextGenerationRequest):
+
+    generated_text = generate_response(
+        request.start_word,
+        request.length,
+        use_rl=True
+    )
+
+    return {
+        "generated_text": generated_text,
+        "reward": shaped_reward(generated_text)
+    }
